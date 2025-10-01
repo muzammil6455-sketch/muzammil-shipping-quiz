@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Shipping & Mammoet — 200 Question Quiz</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg:#f3f6fb;
+      --card:#fff;
+      --primary:#0b71d0;
+      --muted:#6b7280;
+      --green:#0a8a39;
+      --red:#c62828;
+    }
+    body { font-family: Inter, Arial, sans-serif; background:var(--bg); margin:0; padding:18px; color:#111; }
+    .wrap { max-width:1100px; margin:18px auto; }
+    .card { background:var(--card); border-radius:12px; padding:18px; box-shadow:0 10px 30px rgba(20,30,60,0.08); }
+    h1 { margin-top:0; text-align:center; font-size:22px; }
+    .lead { text-align:center; color:#444; margin-top:6px; margin-bottom:12px; }
+    .controls { display:flex; gap:8px; justify-content:center; margin-bottom:14px; flex-wrap:wrap; }
+    button { background:var(--primary); color:white; padding:10px 14px; border-radius:8px; border:none; cursor:pointer; font-weight:600; }
+    button.secondary { background:var(--muted); }
+    .meta { text-align:center; color:#444; margin-bottom:8px; font-size:13px; }
+    #quiz { margin-top:8px; }
+    .question { padding:12px; border-radius:8px; background:#f8fbff; margin-bottom:10px; }
+    .qtitle { font-weight:700; margin-bottom:8px; }
+    label.option { display:block; padding:6px 8px; margin:6px 0; border-radius:6px; cursor:pointer; border:1px solid rgba(10,10,10,0.04); background:white; }
+    label.option input { margin-right:8px; }
+    .correct-answer { outline: 2px solid rgba(10,138,57,0.12); background: #e6fff0; color:var(--green); font-weight:700; }
+    .selected-wrong { outline:2px solid rgba(198,40,40,0.12); background:#fff2f2; color:var(--red); font-weight:700; }
+    .status { margin-top:8px; font-weight:700; }
+    .result { text-align:center; font-weight:800; margin-top:12px; font-size:16px; }
+    .small { font-size:13px; color:#555; }
+    .footer { text-align:center; margin-top:12px; color:#666; font-size:13px; }
+    @media (max-width:700px){ .question { padding:10px } button{ width:100%; } .controls{ flex-direction:column; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>Shipping & Mammoet Knowledge — 200 Question Quiz</h1>
+    <div class="lead">10 sets × 20 questions each — covers Mammoet equipment, shipping docs, vessel & cargo types, measurements, and liability rules (Hague / Hague-Visby / Hamburg / Rotterdam).</div>
+    <div class="meta">Use <strong>Start Quiz</strong> to load Set 1. Click <strong>Next Set</strong> after answering to proceed. Submit reveals correct & incorrect choices.</div>
+
+    <div class="controls">
+      <button id="startBtn">Start Quiz (Set 1)</button>
+      <button id="nextBtn" class="secondary" disabled>Next Set</button>
+      <button id="shuffleBtn" class="secondary">Shuffle Sets</button>
+      <button id="showAllCorrectBtn" class="secondary">Show All Correct (Reveal)</button>
+    </div>
+
+    <div id="quiz"></div>
+
+    <div style="text-align:center; margin-top:12px;">
+      <button id="submitBtn">Submit Answers</button>
+    </div>
+
+    <div id="results" class="result"></div>
+    <div class="footer small">File created for Mammoet / shipping knowledge practice. Save progress locally by copying score manually.</div>
+  </div>
+</div>
+
+<script>
+/*
+  Full 200-question bank.
+  Each entry: { q: 'Question text', a: 'Correct option text', options: [ ... ] }
+  Topics: Mammoet equipment, shipping docs (CIPL, B/L), vessel & cargo types, measurements, and liability treaties/rules.
+*/
+const questionBank = [
+  /* 1 - 20 : Mammoet basics & shipping docs */
+  {q:"What is Mammoet best known for?", a:"Heavy lifting and engineered transport of oversized loads", options:["Standard container transport","Heavy lifting and engineered transport of oversized loads","Air freight consolidation","Warehousing services"]},
+  {q:"What does SPMT stand for?", a:"Self-Propelled Modular Transporter", options:["Self-Propelled Modular Transporter","Single-Point Mobile Trailer","Standard Portable Maritime Trailer","Ship Propulsion Motor Tug"]},
+  {q:"Which Mammoet machine is specifically ring-shaped and used for very large lifts?", a:"Ring crane", options:["Tower crane","Ring crane","Forklift","Reach stacker"]},
+  {q:"Which Mammoet service involves jacking and skidding modules into position?", a:"Skidding and jacking", options:["Container stuffing","Skidding and jacking","Strapping","Ro-ro loading"]},
+  {q:"Which document acts as a contract of carriage between shipper and carrier?", a:"Bill of Lading", options:["Packing List","Commercial Invoice","Bill of Lading","Proforma Invoice"]},
+  {q:"What does CIPL stand for?", a:"Commercial Invoice and Packing List", options:["Customs Import Permits List","Commercial Invoice and Packing List","Carrier Invoice Packing Licence","Cargo Inspection Processing List"]},
+  {q:"Which document details quantity, dimensions and packaging of each shipment item?", a:"Packing List", options:["Bill of Lading","Packing List","Certificate of Origin","Delivery Order"]},
+  {q:"Who usually issues the Bill of Lading?", a:"Carrier or carrier's agent", options:["Shipper","Consignee","Carrier or carrier's agent","Customs officer"]},
+  {q:"A negotiable Bill of Lading is useful because it serves as what?", a:"A document of title", options:["A customs clearance form","A document of title","An insurance policy","A packing slip"]},
+  {q:"Which document is commonly used by customs to determine duties and taxes?", a:"Commercial Invoice", options:["Packing List","Commercial Invoice","Mate's Receipt","Delivery Order"]},
+  {q:"What is a Delivery Order (DO)?", a:"Document authorizing release of cargo to consignee", options:["Cargo insurance","Document authorizing release of cargo to consignee","Bill of exchange","Customs bond"]},
+  {q:"What is a Mate's Receipt?", a:"A receipt by the ship's mate acknowledging goods received on board", options:["Customs declaration","Shipper's instruction","A receipt by the ship's mate acknowledging goods received on board","Insurance claim form"]},
+  {q:"What is the purpose of a Shipper's Letter of Instruction (SLI)?", a:"To instruct freight forwarder how to prepare documents and handle shipment", options:["To replace a B/L","To instruct freight forwarder how to prepare documents and handle shipment","To certify origin","To act as insurance"]},
+  {q:"Which document often substitutes for a negotiable B/L when title transfer isn't required?", a:"Seaway bill", options:["Delivery Order","Seaway bill","Mate's Receipt","Commercial Invoice"]},
+  {q:"What is 'tare weight'?", a:"Weight of empty container or package", options:["Weight of cargo only","Weight of empty container or package","Combined weight including cargo and pallet","Maximum gross weight allowed"]},
+  {q:"Which document would a bank require under a Letter of Credit to release payment?", a:"Negotiable Bill of Lading", options:["Insurance certificate","Packing list","Negotiable Bill of Lading","Delivery note"]},
+  {q:"Which document records condition of cargo at discharge and can be used in claims?", a:"Surveyor's report or Mate's Receipt", options:["Commercial Invoice only","Surveyor's report or Mate's Receipt","Seaway bill only","Proforma invoice only"]},
+  {q:"Which term describes the party sending goods?", a:"Shipper", options:["Consignee","Notify party","Shipper","Carrier"]},
+  {q:"Which document evidences carriage but is not negotiable and often used when title transfer not required?", a:"Sea waybill / Seaway bill", options:["Original B/L","Seaway bill","Certificate of origin","Insurance policy"]},
+  {q:"Which document is essential to claim cargo under Deliver Order at port?", a:"Original negotiable Bill of Lading or correct DO per contract", options:["Packing list only","Original negotiable Bill of Lading or correct DO per contract","Insurance policy only","Shipper's note only"]},
+
+  /* 21 - 40 : Vessel types & cargo categories basics */
+  {q:"Which vessel type carries containerised cargo?", a:"Container ship", options:["Tanker","Bulk carrier","Container ship","Ro-Ro ship"]},
+  {q:"Which vessel type carries liquid bulk such as oil?", a:"Tanker", options:["Container feeder","Tanker","Bulk carrier","General cargo ship"]},
+  {q:"What is a Ro-Ro vessel designed for?", a:"Rolling on/off cargo (vehicles)", options:["Lo-Lo container stacking","Carrying loose bulk grain","Rolling on/off cargo (vehicles)","Heavy-lift semi-submersible only"]},
+  {q:"What does 'breakbulk' cargo mean?", a:"Individually handled pieces not containerised", options:["Liquid bulk","Individually handled pieces not containerised","Containerised cargo only","Roll-on/roll-off cargo"]},
+  {q:"What kind of cargo is 'project cargo'?", a:"Large, heavy or complex items requiring special handling", options:["Bulk grain shipments","Small parcels","Large, heavy or complex items requiring special handling","Only containerised pallets"]},
+  {q:"Which vessel would carry coal or grain?", a:"Bulk carrier", options:["Tanker","Bulk carrier","Ro-Ro","Semi-submersible"]},
+  {q:"Which vessel type is used for oversized heavy-lift and float-on/float-off operations?", a:"Semi-submersible vessel", options:["Container feeder","Bulk carrier","Semi-submersible vessel","Ferry"]},
+  {q:"What is TEU a measure of?", a:"Twenty-foot Equivalent Unit (container capacity)", options:["Tonne Equivalent Unit","Twenty-foot Equivalent Unit (container capacity)","Ship speed","Volume only"]},
+  {q:"What does FCL mean in container shipping?", a:"Full Container Load", options:["Free Cargo Load","Full Container Load","Fixed Container Limit","Final Cargo List"]},
+  {q:"What is a 'feeder' vessel?", a:"Small/medium container vessel connecting regional ports to hub ports", options:["Large VLCC","Small/medium container vessel connecting regional ports to hub ports","Ro-Ro ferry","Tugboat"]},
+  {q:"Which vessel typically transports cars on multiple decks?", a:"Pure car and truck carrier (PCTC) / Ro-Ro", options:["Tanker","PCTC / Ro-Ro","Bulk carrier","Container ship"]},
+  {q:"Where is breakbulk cargo commonly stored on a vessel?", a:"Holds and tweendecks in general cargo or multipurpose ships", options:["In tanks","On top of containers only","Holds and tweendecks in general cargo or multipurpose ships","In the wheelhouse"]},
+  {q:"Which cargo is measured in CBM?", a:"Cargo volume (cubic metres), often used for general cargo", options:["Weight only (tonnes)","CBM is not used","Cargo volume (cubic metres), often used for general cargo","Number of packages only"]},
+  {q:"What term describes cargo moved by Mammoet that is very heavy and oversized?", a:"Project cargo / heavy-lift", options:["FCL only","Parcel post","Project cargo / heavy-lift","Perishable cargo"]},
+  {q:"Which vessel type usually has tanks instead of holds?", a:"Tanker", options:["Bulk carrier","Tanker","Container ship","General cargo vessel"]},
+  {q:"Which cargo category would steel coils most likely fall under?", a:"Breakbulk or coil cargo (non-containerised)", options:["Liquid bulk","Container-only","Breakbulk or coil cargo (non-containerised)","Ro-Ro"]},
+  {q:"What is a Ro-Ro/Lo-Lo combo ship capable of?", a:"Carrying both roll-on cargo and lift-on/lift-off units like containers", options:["Only containers","Only bulk grain","Carrying both roll-on cargo and lift-on/lift-off units like containers","Only oil products"]},
+  {q:"Which vessel characteristic is LOA?", a:"Length overall (total length bow to stern)", options:["Internal volume","Length overall (total length bow to stern)","Ship's cargo capacity in TEU","Engine horsepower"]},
+  {q:"What is 'stowage factor' used for?", a:"Determines volume that a given weight of cargo occupies", options:["Calculates draft only","Determines volume that a given weight of cargo occupies","Measures engine power","Counts number of packages"]},
+
+  /* 41 - 60 : Measurements, speeds, weights */
+  {q:"One knot equals what?", a:"One nautical mile per hour", options:["One kilometre per hour","One nautical mile per hour","One statute mile per hour","One metre per second"]},
+  {q:"What does DWT stand for?", a:"Deadweight tonnage (total weight a ship can carry)", options:["Deck weight tonnage","Deadweight tonnage (total weight a ship can carry)","Dock weight tally","Double water tonnage"]},
+  {q:"What does 'draft' of a vessel indicate?", a:"Vertical distance between waterline and keel", options:["Vertical distance between waterline and keel","Ship length","Cargo weight only","Height above deck"]},
+  {q:"What is 'air draft'?", a:"Height from waterline to highest point on ship", options:["Distance between hulls","Height from waterline to highest point on ship","Draft plus freeboard","Length of mast only"]},
+  {q:"Which unit measures cargo volume?", a:"Cubic metres (CBM)", options:["Knots","Cubic metres (CBM)","Metric tonnes only","DWT only"]},
+  {q:"If a vessel goes 15 knots for 4 hours, how many nautical miles approximately covered?", a:"60 nm", options:["45 nm","60 nm","30 nm","120 nm"]},
+  {q:"Gross Tonnage (GT) is a measure of what?", a:"Internal volume of the ship (not weight)", options:["Weight of ship","Internal volume of the ship (not weight)","Engine power","Cargo weight"]},
+  {q:"What is 'freeboard' on a ship?", a:"Distance between waterline and main deck", options:["Engine room height","Distance between waterline and main deck","Length overall","Depth of cargo hold"]},
+  {q:"What instrument is used to measure a ship's speed through water?", a:"Log (e.g., Doppler log or electromagnetic log)", options:["Altimeter","Log (e.g., Doppler log or electromagnetic log)","Chronometer","Barometer"]},
+  {q:"What is 'ballast' used for?", a:"To adjust the ship's draft, stability and trim", options:["To increase speed","To adjust the ship's draft, stability and trim","To measure cargo volume","To store fuel only"]},
+  {q:"Converting 5000 kg equals how many metric tonnes?", a:"5 tonnes", options:["0.5 tonnes","5 tonnes","50 tonnes","500 tonnes"]},
+  {q:"What does 'LOA' measure?", a:"Length overall of the vessel", options:["Load on arrival","Length overall of the vessel","Lifting offset allowance","Leeway on approach"]},
+  {q:"Which is critical when passing under bridges?", a:"Air draft", options:["DWT","Air draft","Beam","Gross tonnage"]},
+  {q:"If a container has tare weight 2,300 kg and payload 28,000 kg, what is maximum gross weight?", a:"30,300 kg", options:["26,700 kg","30,300 kg","28,000 kg","29,300 kg"]},
+  {q:"What is 'stability' in naval terms?", a:"Ship's ability to return to upright position after heeling", options:["Speed retention","Ship's ability to return to upright position after heeling","Cargo capacity only","Fuel efficiency"]},
+  {q:"What is 'underkeel clearance' important for?", a:"Ensuring vessel can safely transit without grounding", options:["Crew comfort","Ensuring vessel can safely transit without grounding","Customs clearance","Loading paperwork"]},
+  {q:"Which value best describes a ship's carrying capacity in weight?", a:"Deadweight tonnage (DWT)", options:["Gross tonnage (GT)","Deadweight tonnage (DWT)","Beam","LOA"]},
+  {q:"'Stability' depends on which centre points?", a:"Center of gravity and center of buoyancy", options:["Center of wind only","Center of gravity and center of buoyancy","Length and beam only","Draft and freeboard only"]},
+  {q:"What is a 'stowage plan' used for?", a:"To plan how cargo will be loaded and positioned aboard", options:["To plan crew rotations","To plan how cargo will be loaded and positioned aboard","To plan catering services","To plan fuel intake"]},
+  {q:"Which parameter affects road permits for SPMT movement?", a:"Axle load and ground bearing pressure", options:["Only driver license","Color of cargo","Axle load and ground bearing pressure","Length overall only"]},
+
+  /* 61 - 80 : Mammoet transport planning & permits, documents deeper */
+  {q:"What is a 'route survey' in project logistics?", a:"Inspection of road, bridges, overheads and ground to confirm feasibility", options:["Customs check only","Inspection of road, bridges, overheads and ground to confirm feasibility","Weather forecast","Insurance appraisal"]},
+  {q:"Who typically arranges customs clearance for export cargo?", a:"Freight forwarder or customs broker on behalf of shipper", options:["Port authority only","Freight forwarder or customs broker on behalf of shipper","Carrier only","Consignee only"]},
+  {q:"Which document lists hazardous classification, packing group and emergency instructions?", a:"Dangerous Goods Declaration (DGD) / SDS (MSDS)", options:["Packing List only","Commercial Invoice only","Dangerous Goods Declaration (DGD) / SDS (MSDS)","Mate's Receipt"]},
+  {q:"What is a 'lift plan'?", a:"A document describing lifts, rigging points, equipment and sequence for a safe lift", options:["Bill of Lading alternative","Plan for customs","A document describing lifts, rigging points, equipment and sequence for a safe lift","A packing list variant"]},
+  {q:"If a shipper misdeclares container weight, who can be liable for damage?", a:"Shipper primarily (but depends on facts and contract)", options:["Never the shipper","Only the carrier","Shipper primarily (but depends on facts and contract)","Only the terminal"]},
+  {q:"What is 'jacking' in heavy transport?", a:"Raising modules or structures using hydraulic jacks", options:["Loading container","Raising modules or structures using hydraulic jacks","Painting","Weighing cargo"]},
+  {q:"What is 'skidding' in module handling?", a:"Sliding modules along prepared tracks using skidding systems", options:["Driving SPMT","Sliding modules along prepared tracks using skidding systems","Crane lifting only","Dockside handling"]},
+  {q:"Which permit is generally required to move outsized loads on public roads?", a:"Special transport/oversize load permit from road authority", options:["Port captain permit only","Customs permit only","Special transport/oversize load permit from road authority","No permit needed"]},
+  {q:"Which record usually shows cargo condition at loading?", a:"Mate's receipt or surveyor's report", options:["Commercial invoice only","Packing list only","Mate's receipt or surveyor's report","Delivery order only"]},
+  {q:"What is the primary use of a Certificate of Origin?", a:"To declare country of manufacture for customs and preferential treatment", options:["To show cargo weight","To declare country of manufacture for customs and preferential treatment","To show vessel draft","To list crew"]},
+  {q:"Who usually prepares the Commercial Invoice?", a:"Shipper or seller", options:["Carrier","Consignee","Shipper or seller","Port authority"]},
+  {q:"Which is NOT normally part of a packing list?", a:"Carrier's profit margin", options:["Number of packages","Dimensions and weights","Carrier's profit margin","Marks & numbers"]},
+  {q:"Which document would be checked to confirm who may take delivery of cargo?", a:"Original negotiable Bill of Lading or correct Delivery Order", options:["Packing list","Commercial invoice","Original negotiable Bill of Lading or correct Delivery Order","Insurance certificate"]},
+  {q:"What is 'stowage' referring to?", a:"How cargo is placed and secured on board", options:["How cargo is placed and secured on board","Only the cargo's weight","Only cargo's value","Only packing method"]},
+  {q:"Which party normally nominates a carrier under a contract of carriage?", a:"Shipper or freight forwarder (depending on sale terms)", options:["Customs","Consignee only","Shipper or freight forwarder (depending on sale terms)","Port authority"]},
+  {q:"What is 'seaworthiness' primarily concerned with?", a:"Ship's fitness for the voyage including hull, machinery and crew", options:["Cargo value","Seaworthiness is irrelevant","Ship's fitness for the voyage including hull, machinery and crew","Only port suitability"]},
+  {q:"Which document will banks usually NOT accept alone to process payment under L/C?", a:"Seaway bill (when L/C requires original negotiable B/L)", options:["Negotiable B/L","Commercial invoice","Seaway bill (when L/C requires original negotiable B/L)","Insurance certificate"]},
+  {q:"What is the typical role of a surveyor in claims?", a:"Assess cargo condition and prepare survey report used as evidence", options:["Arrange transport","Assess cargo condition and prepare survey report used as evidence","Write B/L","Provide insurance coverage"]},
+
+  /* 81 - 100 : Hague / Visby / Hamburg / Rotterdam fundamentals */
+  {q:"Which rules were first adopted in 1924 to regulate carrier liability for goods by sea?", a:"Hague Rules", options:["Hamburg Rules","Rotterdam Rules","Hague Rules","York-Antwerp Rules"]},
+  {q:"What is the Hague-Visby Rules?", a:"An updated version of the Hague Rules with amendments (Visby Protocol)", options:["A distinct treaty unrelated to Hague","An updated version of the Hague Rules with amendments (Visby Protocol)","A later attempt to replace Hamburg","An agreement on port tax"]},
+  {q:"Which rules are considered more shipper-friendly increasing carrier liability?", a:"Hamburg Rules", options:["Hague Rules","Hague-Visby Rules","Hamburg Rules","None"]},
+  {q:"Which rules were drafted to modernize multimodal carriage including sea legs?", a:"Rotterdam Rules", options:["Hague Rules","Hamburg Rules","Rotterdam Rules","Athens Convention"]},
+  {q:"Under Hague/Hague-Visby, carrier's obligation to make ship seaworthy is what standard?", a:"Due diligence before and at beginning of voyage", options:["Absolute guarantee","Due diligence before and at beginning of voyage","No obligation","Shipper's responsibility"]},
+  {q:"Which monetary unit is commonly used to set limits under Hague-Visby?", a:"Special Drawing Rights (SDR)", options:["USD only","Euro only","Special Drawing Rights (SDR)","Yen only"]},
+  {q:"Which rules provide for a generally longer period to bring claims (two years) compared with Hague-Visby (usually one year)?", a:"Hamburg Rules (2 years in many cases)", options:["Hague Rules only","Hague-Visby exclusively","Hamburg Rules (2 years in many cases)","Rotterdam Rules only"]},
+  {q:"Which set of rules has limited global ratification and is not widely adopted?", a:"Rotterdam Rules", options:["Hague Rules","Hamburg Rules","Rotterdam Rules","Hague-Visby Rules universally"]},
+  {q:"Which rules introduced package/unit limits expressed in SDR?", a:"Hague-Visby (Visby Protocol) amended Hague", options:["Hague Rules unchanged","Hamburg Rules only","Hague-Visby (Visby Protocol) amended Hague","Rotterdam Rules only"]},
+  {q:"Under Hamburg Rules, burden of proof for carrier liability is generally?", a:"Carrier liable unless he proves he took all measures to avoid damage", options:["No liability ever","Carrier liable unless he proves he took all measures to avoid damage","Shipper always liable","Port always liable"]},
+  {q:"Which rules are often seen in contemporary bills of lading and court practice worldwide?", a:"Hague-Visby Rules (commonly applied in many jurisdictions)", options:["Hamburg only","Rotterdam only","Hague-Visby Rules (commonly applied in many jurisdictions)","Hague only"]},
+  {q:"Which convention focuses principally on maritime transport rather than full door-to-door multimodal?", a:"Hague / Hague-Visby", options:["Rotterdam Rules","Hamburg Rules","Hague / Hague-Visby","None"]},
+  {q:"Which rules attempted to unify obligations and liabilities for door-to-door contracts including sea legs?", a:"Rotterdam Rules", options:["Hague Rules","Hague-Visby","Rotterdam Rules","Hamburg Rules"]},
+  {q:"Under Hague-Visby, limitation of liability is typically calculated per package or per kilogram using which currency equivalent?", a:"SDR (Special Drawing Rights)", options:["USD flat","Local currency only","SDR (Special Drawing Rights)","Euros only"]},
+  {q:"Which rules are usually more favorable to claimants seeking compensation for delay? ", a:"Hamburg Rules (stronger provisions on delay)", options:["Hague Rules","Hague-Visby Rules","Hamburg Rules (stronger provisions on delay)","Rotterdam Rules"]},
+  {q:"What is the 'time bar' commonly associated with Hague-Visby? (typical period)", a:"One year from delivery or expected delivery (subject to adoption)", options:["One month","One year from delivery or expected delivery (subject to adoption)","Ten years","No limit"]},
+  {q:"Which instrument increased clarity on package/unit limitation values after Visby?", a:"Visby Protocol to the Hague Rules (Hague-Visby)", options:["Hamburg Rules","Visby Protocol to the Hague Rules (Hague-Visby)","Rotterdam Rules","Athens Convention"]},
+  {q:"Which rules place emphasis on carrier's responsibility during full door-to-door operations in contract?", a:"Rotterdam Rules", options:["Hague Rules only","Hague-Visby only","Rotterdam Rules","Hamburg Rules only"]},
+  {q:"Which rules often allow carrier defences such as 'perils of the sea' and 'act of God'?", a:"Hague / Hague-Visby and variations include such defences", options:["Hamburg only","Rotterdam only","Hague / Hague-Visby and variations include such defences","None"]},
+
+  /* 101 - 140 : Intermediate scenario and applied knowledge */
+  {q:"If cargo is damaged due to improper stowage by carrier, who is typically liable under Hague-Visby?", a:"Carrier (subject to available defences)", options:["Shipper","Carrier (subject to available defences)","Customs","Inspector"]},
+  {q:"If the shipper understates weight and causes shift, who may be primarily liable?", a:"Shipper for misdeclaration", options:["Carrier always","Shipper for misdeclaration","Port authority","Insurance only"]},
+  {q:"What document would best support a cargo insurance claim for concealed damage discovered at discharge?", a:"Surveyor's report plus photos and B/L", options:["Commercial invoice only","Packing list only","Surveyor's report plus photos and B/L","Delivery Order only"]},
+  {q:"What is a 'Himalaya clause' in a bill of lading?", a:"Clause extending carrier's limitations and defences to agents and subcontractors", options:["Clause about mountains","Clause that extends carrier's limitations and defences to agents and subcontractors","Insurance waiver","Cargo value clause"]},
+  {q:"Which document is needed to show actual cargo received on board before original B/L is issued?", a:"Mate's Receipt", options:["Commercial invoice","Mate's Receipt","Seaway bill","Packing list"]},
+  {q:"What does 'clean on board' notation on B/L indicate?", a:"Cargo received on board in apparent good order and condition", options:["Cargo damaged on arrival","Cargo received on board in apparent good order and condition","Cargo refused","Customs not inspected"]},
+  {q:"Which party usually prepares the transport plan for heavy SPMT movement on public roads?", a:"Heavy transport contractor with local authorities", options:["Shipper alone","Carrier alone","Heavy transport contractor with local authorities","Insurance company"]},
+  {q:"Which factor is MOST critical when planning a lift of an asymmetrical module?", a:"Center of gravity and lifting points", options:["Color of module","Center of gravity and lifting points","Shipping marks","Cargo value"]},
+  {q:"Which party is normally responsible for export customs clearance in FOB sale terms?", a:"Seller (exporter)", options:["Buyer","Carrier","Seller (exporter)","Port authority"]},
+  {q:"Which is a primary reason to perform a pre-shipment survey for heavy lifts?", a:"Confirm weight, dimensions, lashing and condition", options:["Calculate ocean freight only","Confirm weight, dimensions, lashing and condition","To obtain seaway bill","To delay shipment"]},
+  {q:"Under Rotterdam Rules, who can be liable for loss in a door-to-door contract?", a:"Any performing carrier for the portion they perform under certain conditions", options:["Only sea carriers","Only terminal operators","Any performing carrier for the portion they perform under certain conditions","Only the shipowner"]},
+  {q:"Which document commonly contains Incoterms specifying responsibilities between buyer and seller?", a:"Commercial Invoice or Sales Contract reference to Incoterms", options:["Packing list only","Seaway bill only","Commercial Invoice or Sales Contract reference to Incoterms","Mate's Receipt"]},
+  {q:"What does 'out-of-gauge' (OOG) mean?", a:"Cargo dimensions exceed container internal dimensions", options:["Cargo overweight only","Cargo dimensions exceed container internal dimensions","Cargo underweight","Special packaging type"]},
+  {q:"What is a 'staging area' for project logistics?", a:"Space where modules are assembled, prepped and staged before loading", options:["A customs office","Space where modules are assembled, prepped and staged before loading","Only a parking lot","Container yard only"]},
+  {q:"Which party commonly arranges the port terminal handling? ", a:"Carrier or terminal operator coordinated with shipper/forwarder", options:["Customs only","Shipper only","Carrier or terminal operator coordinated with shipper/forwarder","Local police"]},
+  {q:"What is a 'load-out' operation in heavy transport?", a:"Moving module from fabrication site to transport vehicle (e.g., SPMT)", options:["Loading small parcels","Moving module from fabrication site to transport vehicle (e.g., SPMT)","Offloading at discharge","Customs inspection"]},
+  {q:"Which cargo might require specialized dunnage and lashing because it is sensitive to movement?", a:"Heavy machinery and transformers (project cargo)", options:["Grain","Loose coal","Heavy machinery and transformers (project cargo)","Standard clothing cartons"]},
+  {q:"Which unit is commonly used to value limitation of liability for carriers (SDR)?", a:"Special Drawing Rights (SDR)", options:["USD only","SDR (Special Drawing Rights)","Local currency only","Gold ounces"]},
+  {q:"Which is true about Hamburg Rules compared to Hague-Visby?", a:"Hamburg generally increases carriers' obligations and extends time for claims", options:["Hamburg reduces carrier obligations","Hamburg generally increases carriers' obligations and extends time for claims","Hamburg is identical to Hague","Hamburg abolishes B/L"]},
+
+  /* 141 - 160 : deeper legal / treaty differences and applied scenarios */
+  {q:"If goods are lost during carriage and Hague-Visby applies, who bears initial burden of proof for carrier negligence?", a:"Claimant must prove carrier's negligence (with certain presumptions)", options:["Carrier must prove negligence","Claimant must prove carrier's negligence (with certain presumptions)","Customs must prove negligence","No proof needed"]},
+  {q:"If B/L governing law is 'New York' but carrier's domicile is elsewhere, what matters most in dispute?", a:"Governing law clause and jurisdiction specified in contract/B/L", options:["Place of loading only","Nationality of captain","Governing law clause and jurisdiction specified in contract/B/L","Color of ship"]},
+  {q:"Which rule set aims to cover electronic transport records and digital documents extensively?", a:"Rotterdam Rules (addresses electronic transport records)", options:["Hague Rules","Hamburg Rules","Rotterdam Rules (addresses electronic transport records)","None"]},
+  {q:"What remedy might a claimant seek if time-bar prevents suit under Hague-Visby but Hamburg would allow action?", a:"Check which convention governs by contract and consider alternative jurisdictions/reevaluate jurisdiction clauses", options:["Do nothing","Check which convention governs by contract and consider alternative jurisdictions/reevaluate jurisdiction clauses","Always sue insurer only","Ask port to reopen case"]},
+  {q:"Which clause often extends carrier limitations to stevedores and terminal operators?", a:"Himalaya clause", options:["Force majeure","Himalaya clause","Seaworthiness clause","Bill of lading printed clause"]},
+  {q:"What is a 'clean' B/L?", a:"One that shows cargo received in apparent good order and condition, without notations of damage", options:["B/L with damage noted","Seaway bill only","One that shows cargo received in apparent good order and condition, without notations of damage","Invoice with no value"]},
+  {q:"Why is accurate CG (center of gravity) data crucial for heavy lift transport?", a:"To ensure safe lifting, load distribution and steering stability on SPMT/cranes", options:["Only for customs","To ensure safe lifting, load distribution and steering stability on SPMT/cranes","Only to calculate freight","Not important"]},
+  {q:"Which of these is a typical defense for carriers under Hague/Hague-Visby?", a:"Perils of the sea, Act of God, and other listed exceptions", options:["Only theft","Perils of the sea, Act of God, and other listed exceptions","Always none","Port's decision only"]},
+  {q:"What is 'perishable cargo' and special requirement?", a:"Goods that deteriorate (food) needing temperature control and quick transit", options:["Only hazardous goods","Goods that deteriorate (food) needing temperature control and quick transit","Cargo that is oversized","Documents only"]},
+  {q:"Why perform a route survey for SPMT heavy transport?", a:"To identify obstacles, load-bearing capacity, turning radii and overhead clearances", options:["To increase speed","To identify obstacles, load-bearing capacity, turning radii and overhead clearances","To file customs docs","To find hotels"]},
+
+  /* 161 - 180 : advanced scenarios, calculations, tricky rule comparisons */
+  {q:"A cargo owner discovers damage after discharge; which action is essential to preserve claim?", a:"Notify carrier immediately, mark inspections on delivery receipt and arrange survey", options:["Ignore and wait","Notify carrier immediately, mark inspections on delivery receipt and arrange survey","Only call insurer next year","Ship back to origin"]},
+  {q:"If carrier issues a 'clean' B/L despite visible damage, what risk arises?", a:"Carrier may face claims and has weaker defence against cargo condition claims", options:["No risk","Carrier may face claims and has weaker defence against cargo condition claims","B/L automatically void","Cargo is seized"]},
+  {q:"Which factor distinguishes Rotterdam Rules from Hague-Visby most clearly?", a:"Rotterdam includes door-to-door multimodal contracts and electronic transport records", options:["Only applies to inland water","Rotterdam includes door-to-door multimodal contracts and electronic transport records","No difference","Deals only with fishing vessels"]},
+  {q:"Which party is most likely liable if a heavy-lift load shifts because shipper provided wrong CG data?", a:"Shipper (for misdeclaration) though specifics vary", options:["Carrier only","Shipper (for misdeclaration) though specifics vary","Terminal only","Captain only"]},
+  {q:"A carrier invokes 'act of God'—what must they show?", a:"That the event was unforeseeable and they exercised due diligence to avoid it", options:["Event was intentional","Event was foreseeable","That the event was unforeseeable and they exercised due diligence to avoid it","Shipper caused event"]},
+  {q:"If Hague-Visby sets limitation per package using SDR, what practical step should shippers take?", a:"Consider cargo insurance to cover amounts above limitation", options:["Not insure at all","Consider cargo insurance to cover amounts above limitation","Only plead in court","Rely on carrier always"]},
+  {q:"What is 'stability' risk when loading a tall module on deck?", a:"Increased windage and higher center of gravity causing stability concerns", options:["Only affects speed","Increased windage and higher center of gravity causing stability concerns","Only affects insurance premium","No risk"]},
+  {q:"Which document is best evidence of condition at load time if signed by ship's mate?", a:"Mate's Receipt (and survey)", options:["Commercial invoice","Seaway bill","Mate's Receipt (and survey)","Packing list"]},
+  {q:"If Hamburg Rules apply in a jurisdiction, what is likely different for claimants?", a:"Longer limitation period and more shipper-friendly liability regime", options:["Shorter claim period","No B/L required","Longer limitation period and more shipper-friendly liability regime","Carrier always wins"]},
+  {q:"Which safety factor is essential when specifying SPMT axle lines for heavy loads?", a:"Ground bearing pressure and axle load distribution", options:["Driver preference","Fuel type","Ground bearing pressure and axle load distribution","Color of vehicle"]},
+
+  /* 181 - 200 : hardest — case studies, trick questions, comparisons and final mastery */
+  {q:"Case: Heavy transformer transported on SPMT slips at sea due to poor lashing and damages other cargo. Shipper provided correct weight. Who likely liable under Hague-Visby?", a:"Carrier or shipowner for improper stowage/lashing unless carrier proves due diligence", options:["Shipper always","Carrier or shipowner for improper stowage/lashing unless carrier proves due diligence","Customs","Terminal only"]},
+  {q:"Case: A B/L is marked 'clean on board' but survey shows concealed damage; what is immediate best action for consignee?", a:"Arrange survey upon discovery and notify carrier and insurer immediately", options:["Keep quiet","Arrange survey upon discovery and notify carrier and insurer immediately","Sell cargo as-is","Return cargo without notice"]},
+  {q:"Tricky: Which rules explicitly regulate container packing and a carrier's responsibility for packed containers? (conceptual)", a:"Liability may arise under Hague/Hague-Visby, Hamburg or contract; packer's responsibilities often remain with shipper unless contract/inspection says otherwise", options:["Only Hague","Only Rotterdam","Liability may arise under Hague/Hague-Visby, Hamburg or contract; packer's responsibilities often remain with shipper unless contract/inspection says otherwise","Only customs rules"]},
+  {q:"Which is NOT a usual carrier defence under Hague-Visby?", a:"Liability for misdeclaration by shipper is a defence for carrier (so NOT a carrier defence)", options:["Perils of the sea","Act of God","Misdeclaration by shipper","Carrier's absolute liability regardless of fault"]},
+  {q:"Which is the most modern instrument aimed at multimodal transport and digital records?", a:"Rotterdam Rules", options:["Hague Rules","Hamburg Rules","Rotterdam Rules","Visby Protocol only"]},
+  {q:"Which of the following best describes 'document of title' function of a negotiable B/L?", a:"Allows transfer of ownership by endorsement and delivery of the B/L", options:["Only shows cargo weight","Allows transfer of ownership by endorsement and delivery of the B/L","Only used for insurance","Only for customs"]},
+  {q:"What is the main difference between seaworthiness and proper stowage?", a:"Seaworthiness relates to the ship's overall fitness; proper stowage relates to how cargo is loaded and secured", options:["They are exactly same","Seaworthiness relates to the ship's overall fitness; proper stowage relates to how cargo is loaded and secured","Only captains handle both","Only cargo owners responsible"]},
+  {q:"If a damage arises from latent defects in cargo, who typically bears loss?", a:"Depends — carrier may not be liable; often cargo owner bears latent defect loss unless carrier caused damage", options:["Carrier always","Cargo owner often unless carrier caused damage","Port always","Insurance only"]},
+  {q:"Why include route and load-out checks in the transport plan for SPMT movement?", a:"To avoid obstacles, ensure structural integrity and legal permits for safe transit", options:["Only to please customer","To avoid obstacles, ensure structural integrity and legal permits for safe transit","Not necessary","For insurance only"]},
+  {q:"Final: What single practical step reduces most disputes over weight and CG for heavy lifts?", a:"Independent weighing and certified weight/CG documentation before transport", options:["Guesswork","Independent weighing and certified weight/CG documentation before transport","Trust only shippers","Rely on carrier statements"]}
+];
+
+// Build ten sequential sets of 20 questions each (200 total)
+const sets = [];
+for(let s=0; s<10; s++){
+  const start = s*20;
+  const block = [];
+  for(let i=0;i<20;i++){
+    const idx = start + i;
+    // Defensive: if bank shorter than expected, wrap around (shouldn't happen)
+    const q = questionBank[idx % questionBank.length];
+    block.push(JSON.parse(JSON.stringify(q)));
+  }
+  sets.push(block);
+}
+
+let currentSet = 0;
+const quizDiv = document.getElementById('quiz');
+const startBtn = document.getElementById('startBtn');
+const nextBtn = document.getElementById('nextBtn');
+const shuffleBtn = document.getElementById('shuffleBtn');
+const submitBtn = document.getElementById('submitBtn');
+const resultsDiv = document.getElementById('results');
+const showAllCorrectBtn = document.getElementById('showAllCorrectBtn');
+
+function renderSet(setIndex){
+  quizDiv.innerHTML = '';
+  resultsDiv.innerHTML = `Set ${setIndex+1} of ${sets.length} — Answer all 20 questions then Submit.`;
+  const qset = sets[setIndex];
+  qset.forEach((qObj, qi) => {
+    const qWrap = document.createElement('div');
+    qWrap.className = 'question';
+    qWrap.id = `q-${setIndex}-${qi}`;
+    const qtitle = document.createElement('div');
+    qtitle.className = 'qtitle';
+    qtitle.textContent = `${qi+1}. ${qObj.q}`;
+    qWrap.appendChild(qtitle);
+
+    // Create options, each wrapped in label.option
+    qObj.options.forEach(opt => {
+      const label = document.createElement('label');
+      label.className = 'option';
+      label.dataset.optionText = opt;
+      // radio
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = `q-${setIndex}-${qi}`;
+      input.value = opt;
+      label.appendChild(input);
+      const text = document.createTextNode(opt);
+      label.appendChild(text);
+      qWrap.appendChild(label);
+    });
+
+    // status placeholder
+    const status = document.createElement('div');
+    status.className = 'status small';
+    status.id = `status-${setIndex}-${qi}`;
+    qWrap.appendChild(status);
+
+    quizDiv.appendChild(qWrap);
+  });
+
+  // enable/disable next button
+  nextBtn.disabled = (setIndex >= sets.length-1);
+}
+
+// Mark results for current visible set
+function gradeCurrentSet(){
+  const qset = sets[currentSet];
+  let score = 0;
+
+  qset.forEach((qObj, qi) => {
+    const qWrap = document.getElementById(`q-${currentSet}-${qi}`);
+    const selected = qWrap.querySelector('input[type=radio]:checked');
+    const labels = Array.from(qWrap.querySelectorAll('label.option'));
+
+    // Clear previous markings
+    labels.forEach(l => {
+      l.classList.remove('correct-answer');
+      l.classList.remove('selected-wrong');
+    });
+
+    // Highlight correct answer (green) always
+    const correctLabel = labels.find(l => l.dataset.optionText === qObj.a);
+    if(correctLabel) correctLabel.classList.add('correct-answer');
+
+    if(selected){
+      const val = selected.value;
+      if(val === qObj.a){
+        score++;
+        // mark chosen correct remains green (already)
+        const status = document.getElementById(`status-${currentSet}-${qi}`);
+        status.textContent = 'Correct ✔';
+        status.style.color = 'var(--green)';
+      } else {
+        // mark the user's selected option in red
+        const chosenLabel = labels.find(l => l.dataset.optionText === val);
+        if(chosenLabel) chosenLabel.classList.add('selected-wrong');
+        const status = document.getElementById(`status-${currentSet}-${qi}`);
+        status.textContent = `Your Answer: ${val} ✘ — Correct: ${qObj.a}`;
+        status.style.color = 'var(--red)';
+      }
+    } else {
+      // Unanswered: show correct but mark status
+      const status = document.getElementById(`status-${currentSet}-${qi}`);
+      status.textContent = `Unanswered ✘ — Correct: ${qObj.a}`;
+      status.style.color = 'var(--red)';
+    }
+  });
+
+  resultsDiv.innerHTML = `You scored ${score} / ${qset.length} on Set ${currentSet+1}.`;
+}
+
+// Show all correct answers (reveal) on current set without scoring choices
+function revealAllCorrect(){
+  const qset = sets[currentSet];
+  qset.forEach((qObj, qi) => {
+    const qWrap = document.getElementById(`q-${currentSet}-${qi}`);
+    const labels = Array.from(qWrap.querySelectorAll('label.option'));
+    labels.forEach(l => {
+      l.classList.remove('selected-wrong');
+      if(l.dataset.optionText === qObj.a){
+        l.classList.add('correct-answer');
+      } else {
+        l.classList.remove('correct-answer');
+      }
+    });
+    const status = document.getElementById(`status-${currentSet}-${qi}`);
+    status.textContent = `Answer revealed: ${qObj.a}`;
+    status.style.color = '#333';
+  });
+  resultsDiv.innerHTML = `All correct answers revealed for Set ${currentSet+1}.`;
+}
+
+// Event listeners
+startBtn.addEventListener('click', () => {
+  currentSet = 0;
+  renderSet(currentSet);
+  nextBtn.disabled = false;
+});
+
+nextBtn.addEventListener('click', () => {
+  if(currentSet < sets.length - 1){
+    currentSet++;
+    renderSet(currentSet);
+  }
+});
+
+shuffleBtn.addEventListener('click', () => {
+  // Shuffle sets order
+  for (let i = sets.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [sets[i], sets[j]] = [sets[j], sets[i]];
+  }
+  currentSet = 0;
+  renderSet(currentSet);
+  resultsDiv.innerHTML = 'Sets shuffled. Now at Set 1 of shuffled order.';
+});
+
+submitBtn.addEventListener('click', () => {
+  gradeCurrentSet();
+});
+
+showAllCorrectBtn.addEventListener('click', () => {
+  revealAllCorrect();
+});
+
+// Initial: render nothing until start clicked
+quizDiv.innerHTML = '<div class="small" style="text-align:center; padding:12px;">Click <strong>Start Quiz</strong> to load Set 1 of 10.</div>';
+resultsDiv.innerHTML = '';
+
+</script>
+</body>
+</html>
